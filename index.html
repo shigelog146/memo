@@ -735,7 +735,7 @@
             G()
               .map(
                 (g) =>
-                  `<div style="margin:8px 0"><div>${esc(g.n)}</div><div class="row" style="justify-content:flex-end;gap:6px"><button data-a="ren" data-h="${g.h}">名前変更</button><button data-a="${k[g.h] ? "unpin" : "pin"}" data-h="${g.h}">${k[g.h] ? "一覧から消す" : "一覧に出す"}</button><button data-a="rm" data-h="${g.h}">外す</button></div></div>`,
+                  `<div style="margin:8px 0"><div>${esc(g.n)}</div><div class="soft">長押しの一覧：${k[g.h] ? "出す" : "出さない"}　通知：${g.p === 1 ? "受け取る" : "受け取らない"}</div><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap"><button data-a="ren" data-h="${g.h}">名前変更</button><button data-a="${k[g.h] ? "unpin" : "pin"}" data-h="${g.h}">${k[g.h] ? "一覧から消す" : "一覧に出す"}</button><button data-a="${g.p === 1 ? "ntoff" : "nton"}" data-h="${g.h}">${g.p === 1 ? "通知を止める" : "通知を受け取る"}</button><button data-a="rm" data-h="${g.h}">外す</button></div></div>`,
               )
               .join("") || '<div class="soft">まだありません</div>';
         };
@@ -770,6 +770,80 @@
             syncNames();
             draw();
             msg("名前を変えました");
+            return;
+          }
+          if (a === "nton") {
+            // この端末で通知を受け取る(あとから有効にする)。許可の確認はタップ直後に出す(iPhone対策)
+            const perm = "Notification" in window ? Notification.requestPermission() : null;
+            let room = K()[h] && K()[h].r;
+            if (!room) {
+              const v = (
+                prompt("このグループの合言葉を入れてください") || ""
+              ).trim();
+              if (!v) return;
+              const dv = await derive(v);
+              if ((await sha(dv.room)) !== h) {
+                msg("合言葉が違います");
+                return;
+              }
+              room = dv.room;
+            }
+            try {
+              await enablePush(room, perm);
+            } catch (err) {
+              msg(
+                "通知を有効にできませんでした（" +
+                  ps +
+                  "：" +
+                  ((err && err.message) || err) +
+                  "）",
+              );
+              return;
+            }
+            put(
+              G().map((x) =>
+                x.h === h ? { ...x, p: 1, t: x.t || room.slice(0, 8) } : x,
+              ),
+            );
+            syncNames();
+            draw();
+            msg("この端末で通知を受け取ります");
+            return;
+          }
+          if (a === "ntoff") {
+            // 通知を止める。サーバーの登録も消すには、カギを保存済みか合言葉が必要
+            let room = K()[h] && K()[h].r;
+            if (!room) {
+              const raw = prompt(
+                "通知の登録をサーバーからも消します。このグループの合言葉を入れてください（空欄ならこの端末だけ止めます）",
+              );
+              if (raw === null) return;
+              const v = raw.trim();
+              if (v) {
+                const dv = await derive(v);
+                if ((await sha(dv.room)) !== h) {
+                  msg("合言葉が違うので、中止しました");
+                  return;
+                }
+                room = dv.room;
+              }
+            }
+            if (room) {
+              try {
+                await rpc("memo_unsub", {
+                  p_room: room,
+                  p_dev: LS["memo.i"] || "",
+                });
+              } catch {}
+            }
+            put(G().map((x) => (x.h === h ? { ...x, p: 0 } : x)));
+            if (G().every((x) => x.p === 0)) await offDevice();
+            draw();
+            msg(
+              room
+                ? "通知を止めました"
+                : "この端末の設定だけ止めました（他のグループの通知が残っている間は届くことがあります）",
+            );
             return;
           }
           if (a === "unpin") {
