@@ -499,11 +499,17 @@
       }
       const persist = () => (LS["memo.n"] = JSON.stringify(notes));
       const title = (n) => n.b.split("\n")[0] || "新規メモ";
-      // ── やりたいことリスト: 自分のメモの中の1冊(n.wl)。1行=1項目、「□ 」未了 / 「☑ 」済み ──
+      // ── とっとくリスト: 自分のメモの中の1冊(n.wl)。1行=1項目、「□ 」未了 / 「☑ 」済み ──
+      // 旧名「やりたいことリスト」で作られていたリストの名前を改める
+      for (const x of notes)
+        if (x.wl && x.b.split("\n")[0] === "やりたいことリスト") {
+          x.b = x.b.replace("やりたいことリスト", "とっとくリスト");
+          persist();
+        }
       function wlNote() {
         let n = notes.find((x) => x.wl);
         if (!n) {
-          n = { id: Date.now(), u: Date.now(), b: "やりたいことリスト", wl: 1 };
+          n = { id: Date.now(), u: Date.now(), b: "とっとくリスト", wl: 1 };
           notes.push(n);
         }
         return n;
@@ -635,7 +641,7 @@
         const draw = () => {
           const L = n.b.split("\n");
           $("#wl").innerHTML =
-            `<h2>${esc(L[0] || "やりたいことリスト")}</h2>` +
+            `<h2>${esc(L[0] || "とっとくリスト")}</h2>` +
             (L.slice(1)
               .map((t, j) =>
                 t.trim()
