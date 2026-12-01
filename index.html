@@ -159,22 +159,6 @@
         display: block;
         margin-top: 4px;
       }
-      .hint {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        padding: 6px 20px;
-        font-size: 13px;
-        color: var(--soft);
-      }
-      .hint span {
-        flex: 1;
-        cursor: pointer;
-      }
-      .hint button {
-        font-size: 13px;
-        color: var(--soft);
-      }
       .pics {
         display: flex;
         gap: 8px;
@@ -474,37 +458,6 @@
       const persist = () => (LS["memo.n"] = JSON.stringify(notes));
       const title = (n) => n.b.split("\n")[0] || "新規メモ";
       let hold = 0;
-      const CARDS = [
-        [
-          "今日いちばん心に残ったことは？",
-          "最近、ちょっと嬉しかったことを一つ",
-          "ありがとうを、まだ言えていないことは？",
-          "今の気持ちを天気にたとえると？",
-          "最近よく思い出す場面は？",
-          "今、何を食べたい気分？",
-        ],
-        [
-          "遠慮して言わなかったことを、一つだけ正直に",
-          "最近、ちょっと寂しかった瞬間は？",
-          "好きなところで、まだ言っていないものは？",
-          "直してほしいことと、変わらないでほしいこと、一つずつ",
-          "次に会えたら、いちばんしたいことは？",
-          "最近、少しだけ嫉妬したことは？",
-        ],
-        [
-          "何も気にしなくていいなら、今いちばん伝えたいことは？",
-          "ずっと聞きたかったのに聞けていない質問を、今ここで",
-          "「大丈夫」と言ったけれど、本当は大丈夫じゃなかったこと",
-          "これを読んだら、考えずに30秒で返事を書いてみて",
-          "一年後、どんな関係でいたいか、正直に",
-          "次に会ったとき、いきなりやってみたい小さな大胆なことを一つ",
-        ],
-      ];
-      let lv = 1;
-      const pick = () => {
-        const a = CARDS[lv];
-        return a[Math.floor(Math.random() * a.length)];
-      };
       const lock = () => {
         clearInterval(T);
         T = 0;
@@ -1041,23 +994,9 @@
       }
       function chat() {
         seen(S.room);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lines" id="ls"></div><div class="hint"><span id="hx"></span><button id="hl">大胆</button><button id="hn">別の</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lines" id="ls"></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
         $("#bk").onclick = home;
         $("#sd").onclick = send;
-        const hx = $("#hx"),
-          nx = () => (hx.textContent = pick());
-        nx();
-        $("#hn").onclick = nx;
-        $("#hl").onclick = () => {
-          lv = (lv + 1) % 3;
-          $("#hl").textContent = ["やさしめ", "大胆", "もっと大胆"][lv];
-          nx();
-        };
-        hx.onclick = () => {
-          const i = $("#in");
-          i.value = hx.textContent + "\n";
-          i.focus();
-        };
         $("#cm").onclick = () => {
           hold = Date.now() + 12e4;
           $("#cam").click();
