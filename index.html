@@ -159,6 +159,48 @@
         display: block;
         margin-top: 4px;
       }
+      .sv {
+        font-size: 12px;
+        color: var(--soft);
+      }
+      .wl {
+        flex: 1;
+        overflow: auto;
+        padding: 4px 20px;
+      }
+      .wl h2 {
+        margin: 6px 0 10px;
+        font-size: 22px;
+      }
+      .wi {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .wi p {
+        margin: 0;
+        flex: 1;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .wi a {
+        color: var(--acc);
+      }
+      .wi .ck {
+        font-size: 20px;
+        line-height: 1.3;
+        padding: 0 2px;
+      }
+      .wi .x {
+        font-size: 12px;
+        color: var(--soft);
+      }
+      .wi.dn p {
+        color: var(--faint);
+        text-decoration: line-through;
+      }
       .pics {
         display: flex;
         gap: 8px;
@@ -457,6 +499,39 @@
       }
       const persist = () => (LS["memo.n"] = JSON.stringify(notes));
       const title = (n) => n.b.split("\n")[0] || "新規メモ";
+      // ── やりたいことリスト: 自分のメモの中の1冊(n.wl)。1行=1項目、「□ 」未了 / 「☑ 」済み ──
+      function wlNote() {
+        let n = notes.find((x) => x.wl);
+        if (!n) {
+          n = { id: Date.now(), u: Date.now(), b: "やりたいことリスト", wl: 1 };
+          notes.push(n);
+        }
+        return n;
+      }
+      // 戻り値: true=追加 / "dup"=すでにある / false=空
+      function wlAdd(t) {
+        t = String(t || "")
+          .replace(/\s*\n\s*/g, " ")
+          .trim()
+          .slice(0, 500);
+        if (!t) return false;
+        const n = wlNote();
+        if (n.b.split("\n").slice(1).some((l) => l.replace(/^[□☑] ?/, "") === t))
+          return "dup";
+        n.b += "\n□ " + t;
+        n.u = Date.now();
+        persist();
+        return true;
+      }
+      const wlLink = (t) =>
+        t
+          .split(/(https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+)/g)
+          .map((x, i) =>
+            i % 2
+              ? `<a href="${esc(x)}" target="_blank" rel="noopener noreferrer">${esc(x)}</a>`
+              : esc(x),
+          )
+          .join("");
       let hold = 0;
       const lock = () => {
         clearInterval(T);
@@ -516,6 +591,7 @@
       }
       function edit(id) {
         const n = notes.find((x) => x.id === id);
+        if (n.wl) return editWl(n);
         app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="cm">撮影</button><button id="ph">写真</button><button id="dl">削除</button></span></div><textarea class="ed" id="ed" placeholder="メモ"></textarea><div class="pics" id="pics"></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
         const t = $("#ed");
         t.value = n.b;
@@ -553,6 +629,61 @@
           } catch {}
         };
         pics(n);
+      }
+      function editWl(n) {
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="dl">削除</button></span></div><div class="wl" id="wl"></div><div class="comp"><textarea id="wi" rows="1" placeholder="行きたい場所・食べたいもの・URL"></textarea><button id="wa">追加</button></div>`;
+        const draw = () => {
+          const L = n.b.split("\n");
+          $("#wl").innerHTML =
+            `<h2>${esc(L[0] || "やりたいことリスト")}</h2>` +
+            (L.slice(1)
+              .map((t, j) =>
+                t.trim()
+                  ? `<div class="wi${t.startsWith("☑") ? " dn" : ""}" data-i="${j + 1}"><button class="ck">${t.startsWith("☑") ? "☑" : "□"}</button><p>${wlLink(t.replace(/^[□☑] ?/, ""))}</p><button class="x">消す</button></div>`
+                  : "",
+              )
+              .join("") || '<p class="empty">まだありません</p>');
+        };
+        const save = (L) => {
+          n.b = L.join("\n");
+          n.u = Date.now();
+          persist();
+          draw();
+        };
+        $("#wl").onclick = (e) => {
+          const r = e.target.closest(".wi");
+          if (!r) return;
+          const i = +r.dataset.i,
+            L = n.b.split("\n");
+          if (e.target.matches(".ck")) {
+            L[i] =
+              (L[i].startsWith("☑") ? "□ " : "☑ ") + L[i].replace(/^[□☑] ?/, "");
+            save(L);
+          } else if (e.target.matches(".x")) {
+            L.splice(i, 1);
+            save(L);
+          }
+        };
+        const w = $("#wi");
+        w.oninput = () => {
+          w.style.height = "auto";
+          w.style.height = Math.min(w.scrollHeight, 120) + "px";
+        };
+        $("#wa").onclick = () => {
+          if (wlAdd(w.value) === true) {
+            w.value = "";
+            w.style.height = "auto";
+          }
+          draw();
+        };
+        $("#bk").onclick = home;
+        $("#dl").onclick = () => {
+          if (!confirm("このリストを削除しますか？")) return;
+          notes = notes.filter((x) => x !== n);
+          persist();
+          home();
+        };
+        draw();
       }
       async function pics(n) {
         const w = $("#pics");
@@ -994,9 +1125,24 @@
       }
       function chat() {
         seen(S.room);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lines" id="ls"></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lines" id="ls"></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
         $("#bk").onclick = home;
         $("#sd").onclick = send;
+        $("#tk").onclick = () => {
+          // 入力欄に書いた(または貼った)テキスト・URLを、送らずにリストへ
+          const i = $("#in"),
+            r = wlAdd(i.value);
+          $("#st").textContent =
+            r === true
+              ? "リストに入れました"
+              : r === "dup"
+                ? "すでに入っています"
+                : "入力欄に書いてから押してください";
+          if (r === true) {
+            i.value = "";
+            i.style.height = "auto";
+          }
+        };
         $("#cm").onclick = () => {
           hold = Date.now() + 12e4;
           $("#cam").click();
@@ -1034,7 +1180,7 @@
         }
         ls.insertAdjacentHTML(
           "beforeend",
-          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : esc(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${me ? '<button class="dl">削除</button>' : ""}</div>`,
+          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : esc(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${m.p ? "" : '<button class="sv">とっておく</button>'}${me ? '<button class="dl">削除</button>' : ""}</div>`,
         );
         ls.scrollTop = ls.scrollHeight;
       }
@@ -1043,6 +1189,17 @@
         if (!l || !S) return;
         const s = S,
           id = +l.dataset.id;
+        if (e.target.matches(".sv")) {
+          const r = wlAdd(l.querySelector("p").textContent);
+          $("#st").textContent =
+            r === "dup"
+              ? "すでに入っています"
+              : r
+                ? "リストに入れました"
+                : "";
+          if (r) e.target.textContent = "入れた";
+          return;
+        }
         if (e.target.matches(".dl")) {
           try {
             await rpc("memo_del", { p_room: s.room, p_ids: [id] });
