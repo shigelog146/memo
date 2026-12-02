@@ -236,6 +236,30 @@
         margin: 10px auto 0;
         color: var(--soft);
       }
+      .lw {
+        flex: 1;
+        position: relative;
+        min-height: 0;
+        display: flex;
+      }
+      .lw .lines {
+        flex: 1;
+        padding-bottom: 48px;
+      }
+      .qb {
+        position: absolute;
+        right: 2px;
+        bottom: 2px;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        font-size: 22px;
+        color: var(--soft);
+        opacity: 0.22;
+      }
+      .qb:active {
+        opacity: 0.6;
+      }
       .sv {
         font-size: 12px;
         color: var(--soft);
@@ -1208,8 +1232,18 @@
       }
       function chat() {
         seen(S.room);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lines" id="ls"></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lw"><div class="lines" id="ls"></div><button class="qb" id="qb" aria-label="メモに戻る">‹</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
         $("#bk").onclick = home;
+        $("#qb").onclick = () => {
+          // 目立たず戻る: 画面をすっと薄くしてからメモへ、メモは薄い状態から戻す
+          app.style.transition = "opacity .15s";
+          app.style.opacity = "0";
+          setTimeout(() => {
+            home();
+            app.style.opacity = "1";
+            setTimeout(() => (app.style.transition = ""), 200);
+          }, 150);
+        };
         $("#sd").onclick = send;
         $("#tk").onclick = () => {
           // 入力欄に書いた(または貼った)テキスト・URLを、送らずにリストへ
