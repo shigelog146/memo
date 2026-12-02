@@ -159,6 +159,83 @@
         display: block;
         margin-top: 4px;
       }
+      .card h3 {
+        margin: 0 0 4px;
+        font-size: 17px;
+      }
+      .card h4 {
+        margin: 16px 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--soft);
+      }
+      .msgbar {
+        position: sticky;
+        top: -18px;
+        z-index: 1;
+        background: var(--bg);
+        min-height: 1.6em;
+        padding: 4px 0;
+        font-size: 13px;
+        color: var(--acc);
+      }
+      .gbox {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 8px 0;
+      }
+      .gname {
+        font-weight: 600;
+        margin-bottom: 4px;
+        word-break: break-word;
+      }
+      .gset {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .gset b {
+        font-weight: 600;
+        color: var(--soft);
+      }
+      .gset b.on {
+        color: var(--acc);
+      }
+      .gset button {
+        flex: none;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 12px;
+        font-size: 13px;
+      }
+      .gact {
+        display: flex;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 4px;
+        font-size: 13px;
+      }
+      .gact .danger {
+        color: #b5544a;
+      }
+      .pri {
+        width: 100%;
+        background: var(--acc);
+        color: var(--bg);
+        border-radius: 10px;
+        padding: 10px;
+        font-weight: 600;
+      }
+      .sheet .close {
+        display: block;
+        margin: 10px auto 0;
+        color: var(--soft);
+      }
       .sv {
         font-size: 12px;
         color: var(--soft);
@@ -816,7 +893,7 @@
       function setup() {
         const d = document.createElement("div");
         d.className = "sheet";
-        d.innerHTML = `<div class="card" style="max-height:88vh;overflow:auto"><div>登録済みのグループ</div><div id="gl"></div><div style="margin-top:10px">名前（自分用・省略可）</div><input id="nm" autocomplete="off"><div>合言葉（相手と同じもの・6文字以上）</div><input id="ph" type="password" autocomplete="off"><label class="soft" style="display:block;margin:0 0 6px"><input id="rm" type="checkbox" checked style="width:auto;display:inline;margin:0 6px 0 0">長押しの一覧に出す（この端末にカギを保存）</label><label class="soft" style="display:block;margin:0 0 10px"><input id="nt" type="checkbox" style="width:auto;display:inline;margin:0 6px 0 0">この端末で通知を受け取る</label><div class="row"><button id="ok">追加</button><button id="cx">閉じる</button></div><div class="soft" id="msg"></div></div>`;
+        d.innerHTML = `<div class="card" style="max-height:88vh;overflow:auto"><h3>グループの設定</h3><div class="msgbar" id="msg"></div><h4>登録済みのグループ</h4><div id="gl"></div><h4>新しいグループを追加</h4><div>名前（自分用・省略可）</div><input id="nm" autocomplete="off"><div>合言葉（相手と同じもの・6文字以上）</div><input id="ph" type="password" autocomplete="off"><label class="soft" style="display:block;margin:0 0 6px"><input id="rm" type="checkbox" checked style="width:auto;display:inline;margin:0 6px 0 0">長押しの一覧に出す（この端末にカギを保存）</label><label class="soft" style="display:block;margin:0 0 12px"><input id="nt" type="checkbox" style="width:auto;display:inline;margin:0 6px 0 0">この端末で通知を受け取る</label><button id="ok" class="pri">追加する</button><button id="cx" class="close">閉じる</button></div>`;
         document.body.appendChild(d);
         const msg = (t) => ($("#msg").textContent = t);
         const draw = () => {
@@ -825,7 +902,7 @@
             G()
               .map(
                 (g) =>
-                  `<div style="margin:8px 0"><div>${esc(g.n)}</div><div class="soft">長押しの一覧：${k[g.h] ? "出す" : "出さない"}　通知：${g.p === 1 ? "受け取る" : "受け取らない"}</div><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap"><button data-a="ren" data-h="${g.h}">名前変更</button><button data-a="${k[g.h] ? "unpin" : "pin"}" data-h="${g.h}">${k[g.h] ? "一覧から消す" : "一覧に出す"}</button><button data-a="${g.p === 1 ? "ntoff" : "nton"}" data-h="${g.h}">${g.p === 1 ? "通知を止める" : "通知を受け取る"}</button><button data-a="rm" data-h="${g.h}">外す</button></div></div>`,
+                  `<div class="gbox"><div class="gname">${esc(g.n)}</div><div class="gset"><span>長押しの一覧　<b class="${k[g.h] ? "on" : ""}">${k[g.h] ? "出している" : "出していない"}</b></span><button data-a="${k[g.h] ? "unpin" : "pin"}" data-h="${g.h}">${k[g.h] ? "消す" : "出す"}</button></div><div class="gset"><span>通知　<b class="${g.p === 1 ? "on" : ""}">${g.p === 1 ? "受け取っている" : "受け取っていない"}</b></span><button data-a="${g.p === 1 ? "ntoff" : "nton"}" data-h="${g.h}">${g.p === 1 ? "止める" : "受け取る"}</button></div><div class="gact"><button data-a="ren" data-h="${g.h}">名前を変える</button><button class="danger" data-a="rm" data-h="${g.h}">このグループを外す</button></div></div>`,
               )
               .join("") || '<div class="soft">まだありません</div>';
         };
