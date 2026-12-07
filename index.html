@@ -861,6 +861,23 @@
           }
         return out;
       }
+      // 「読取」を押したときの選択: カメラで撮る / 写真から選ぶ(cam・lib は隠しのファイル入力)
+      function scanPick(cam, lib, pre) {
+        const d = document.createElement("div");
+        d.className = "sheet scan";
+        d.innerHTML = `<div class="card"><h3>読み取る写真</h3><button class="pri" id="sk" style="margin-bottom:8px">カメラで撮る</button><button class="pri" id="sl" style="background:var(--line);color:var(--ink)">写真から選ぶ</button><button class="close" id="sx">閉じる</button></div>`;
+        document.body.appendChild(d);
+        d.__x = () => d.remove();
+        d.onclick = (e) => {
+          if (e.target === d || e.target.id === "sx") d.remove();
+        };
+        for (const [id, inp] of [["#sk", cam], ["#sl", lib]])
+          d.querySelector(id).onclick = () => {
+            if (pre) pre();
+            d.remove();
+            inp.click();
+          };
+      }
       // QRコード読み取り(jsQR)。見つかれば中身の文字列、なければ空。小さく写った場合に備えて縮小しても試す
       async function qrRead(c) {
         try {
@@ -1121,7 +1138,7 @@
       function edit(id) {
         const n = notes.find((x) => x.id === id);
         if (n.wl) return editWl(n);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="sc">読取</button><button id="cm">撮影</button><button id="ph">写真</button><button id="dl">削除</button></span></div><textarea class="ed" id="ed" placeholder="メモ"></textarea><div class="pics" id="pics"></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="sc">読取</button><button id="cm">撮影</button><button id="ph">写真</button><button id="dl">削除</button></span></div><textarea class="ed" id="ed" placeholder="メモ"></textarea><div class="pics" id="pics"></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden><input id="scc" type="file" accept="image/*" capture="environment" hidden>`;
         const t = $("#ed");
         t.value = n.b;
         t.oninput = () => {
@@ -1143,8 +1160,8 @@
         };
         $("#ph").onclick = () => $("#pic").click();
         $("#cm").onclick = () => $("#cam").click();
-        $("#sc").onclick = () => $("#scn").click();
-        $("#scn").onchange = (e) => {
+        $("#sc").onclick = () => scanPick($("#scc"), $("#scn"));
+        $("#scn").onchange = $("#scc").onchange = (e) => {
           const f = e.target.files[0];
           e.target.value = "";
           if (f)
@@ -1668,7 +1685,7 @@
       }
       function chat() {
         seen(S.room);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="sc">読取</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lw"><div class="lines" id="ls"></div><button class="qb" id="qb" aria-label="メモに戻る">‹</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="sc">読取</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lw"><div class="lines" id="ls"></div><button class="qb" id="qb" aria-label="メモに戻る">‹</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden><input id="scc" type="file" accept="image/*" capture="environment" hidden>`;
         $("#bk").onclick = home;
         $("#qb").onclick = () => {
           // 目立たず戻る: 画面をすっと薄くしてからメモへ、メモは薄い状態から戻す
@@ -1704,11 +1721,9 @@
           hold = Date.now() + 12e4;
           $("#pic").click();
         };
-        $("#sc").onclick = () => {
-          hold = Date.now() + 12e4;
-          $("#scn").click();
-        };
-        $("#scn").onchange = (e) => {
+        $("#sc").onclick = () =>
+          scanPick($("#scc"), $("#scn"), () => (hold = Date.now() + 12e4));
+        $("#scn").onchange = $("#scc").onchange = (e) => {
           hold = 0;
           const f = e.target.files[0],
             s = S;
