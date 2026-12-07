@@ -398,6 +398,66 @@
         display: flex;
         justify-content: space-between;
       }
+      .ln p a {
+        color: var(--acc);
+      }
+      .scan .card {
+        max-width: 420px;
+        max-height: 90vh;
+        overflow: auto;
+      }
+      .scan textarea {
+        width: 100%;
+        min-height: 120px;
+        max-height: 36vh;
+        border: 0;
+        border-radius: 8px;
+        background: var(--line);
+        color: var(--ink);
+        font: inherit;
+        font-size: 15px;
+        padding: 9px 12px;
+        resize: vertical;
+      }
+      .scan .seg {
+        display: flex;
+        gap: 6px;
+        margin: 10px 0 8px;
+      }
+      .scan .seg button {
+        flex: 1;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 0;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      .scan .seg button.on {
+        color: var(--acc);
+        border-color: var(--acc);
+      }
+      .scan .ou {
+        font-size: 13px;
+        word-break: break-all;
+        margin: 6px 0 10px;
+      }
+      .scan .ou a {
+        display: block;
+        color: var(--acc);
+        padding: 2px 0;
+      }
+      .scan .acts {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .scan .acts button {
+        flex: 1;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 9px 4px;
+        font-size: 14px;
+      }
     </style>
   </head>
   <body>
@@ -644,7 +704,369 @@
         clearInterval(T);
         T = 0;
         S = null;
+        document
+          .querySelectorAll(".sheet.scan")
+          .forEach((x) => x.__x && x.__x()); // 読み取り結果の画面も、ノートを離れたら消す
       };
+
+      // ── 写真から文字を読み取る(OCR)。写真は端末の中だけで処理し、保存も送信もしない。部品は ocr/ に同梱 ──
+      let ocrP = null,
+        ocrT = 0,
+        ocrLog = null;
+      const ocrLoad = () =>
+        new Promise((ok, ng) => {
+          if (window.Tesseract) return ok();
+          const s = document.createElement("script");
+          s.src = "ocr/tesseract.min.js";
+          s.onload = ok;
+          s.onerror = () => ng(new Error("部品を読み込めません"));
+          document.head.appendChild(s);
+        });
+      async function ocrWorker() {
+        clearTimeout(ocrT);
+        await ocrLoad();
+        if (!ocrP) {
+          ocrP = Tesseract.createWorker("eng", 1, {
+            workerPath: "ocr/worker.min.js",
+            corePath: "ocr",
+            langPath: "ocr",
+            logger: (m) => ocrLog && ocrLog(m),
+          });
+          ocrP.catch(() => (ocrP = null));
+        }
+        return ocrP;
+      }
+      async function ocrKill() {
+        clearTimeout(ocrT);
+        const p = ocrP;
+        ocrP = null;
+        if (p)
+          try {
+            await (await p).terminate();
+          } catch {}
+      }
+      // 文字を読みやすくする下ごしらえ: 大きさをそろえ、白黒にして、コントラストを伸ばす
+      async function ocrPrep(f) {
+        const u = URL.createObjectURL(f),
+          i = new Image();
+        try {
+          await new Promise((ok, ng) => {
+            i.onload = ok;
+            i.onerror = ng;
+            i.src = u;
+          });
+        } finally {
+          URL.revokeObjectURL(u);
+        }
+        const M = Math.max(i.naturalWidth, i.naturalHeight),
+          k = M > 2400 ? 2400 / M : M < 1600 ? Math.min(2, 1600 / M) : 1,
+          w = Math.round(i.naturalWidth * k),
+          h = Math.round(i.naturalHeight * k),
+          c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(i, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h),
+          p = d.data,
+          hist = new Uint32Array(256);
+        for (let j = 0; j < p.length; j += 4) {
+          const g = ((p[j] * 299 + p[j + 1] * 587 + p[j + 2] * 114) / 1000) | 0;
+          p[j] = g;
+          hist[g]++;
+        }
+        const n = w * h;
+        let lo = 0,
+          hi = 255,
+          a = 0;
+        while (lo < 255 && (a += hist[lo]) < n * 0.02) lo++;
+        a = 0;
+        while (hi > 0 && (a += hist[hi]) < n * 0.02) hi--;
+        if (hi - lo < 40) {
+          lo = 0;
+          hi = 255;
+        }
+        const sc = 255 / (hi - lo);
+        for (let j = 0; j < p.length; j += 4) {
+          const v = Math.max(0, Math.min(255, (p[j] - lo) * sc));
+          p[j] = p[j + 1] = p[j + 2] = v;
+        }
+        x.putImageData(d, 0, 0);
+        return c;
+      }
+      // 読み取った文字からURLを拾う。「https: //」のような崩れ、行末で折り返されたURL、「www.〜」だけの書き方にも対応
+      function ocrUrls(raw) {
+        let t = String(raw || "").normalize("NFKC");
+        t = t.replace(
+          /h\s?(?:[ti1l]\s?){1,3}p\s?(s?)\s*:\s*\/\s*\/\s*/gi,
+          (_, s) => "http" + s.toLowerCase() + "://",
+        );
+        const L = [];
+        for (const x of t.split("\n")) {
+          const l = x.trim(),
+            p = L[L.length - 1];
+          if (
+            p !== undefined &&
+            /(?:^|\s)https?:\/\/\S*[\/\-_=&?%#]$/i.test(p) &&
+            /^[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+$/.test(l)
+          )
+            L[L.length - 1] = p + l;
+          else L.push(l);
+        }
+        t = L.join("\n");
+        const tidy = (u) => {
+          for (;;) {
+            const c = u.slice(-1);
+            if (c && ".,;:!?'\"]".includes(c)) u = u.slice(0, -1);
+            else if (
+              c === ")" &&
+              (u.match(/\(/g) || []).length < (u.match(/\)/g) || []).length
+            )
+              u = u.slice(0, -1);
+            else break;
+          }
+          return u.replace(
+            /^(https?:\/\/)([^\/?#]*)/i,
+            (_, a, b) => a.toLowerCase() + b.toLowerCase(),
+          );
+        };
+        const hits = [],
+          H =
+            /https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/gi,
+          TLD =
+            "com|net|org|jp|co\\.jp|or\\.jp|ne\\.jp|go\\.jp|lg\\.jp|ac\\.jp|info|io|me|app|dev|shop|biz|tv|cc|ly|be|gl|us|uk|de|fr|cn|kr|tw|asia",
+          B = new RegExp(
+            "[a-z0-9](?:[a-z0-9\\-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9\\-]*[a-z0-9])?)*\\.(?:" +
+              TLD +
+              ")(?![a-z0-9\\-])(?:\\/[A-Za-z0-9\\-._~:\\/?#\\[\\]@!$&'()*+,;=%]*)?",
+            "gi",
+          );
+        let r;
+        while ((r = H.exec(t))) {
+          const u = tidy(r[0]);
+          if (u.length > 8) hits.push([r.index, u]);
+        }
+        const rest = t.replace(H, (m) => " ".repeat(m.length));
+        while ((r = B.exec(rest))) {
+          if (rest[r.index - 1] === "@") continue; // メールアドレスは除く
+          hits.push([r.index, tidy("https://" + r[0])]);
+        }
+        hits.sort((a, b) => a[0] - b[0]);
+        const seen = new Set(),
+          out = [];
+        for (const [, u] of hits)
+          if (!seen.has(u)) {
+            seen.add(u);
+            out.push(u);
+          }
+        return out;
+      }
+      // QRコード読み取り(jsQR)。見つかれば中身の文字列、なければ空。小さく写った場合に備えて縮小しても試す
+      async function qrRead(c) {
+        try {
+          if (!window.jsQR)
+            await new Promise((ok, ng) => {
+              const s = document.createElement("script");
+              s.src = "ocr/jsQR.js";
+              s.onload = ok;
+              s.onerror = ng;
+              document.head.appendChild(s);
+            });
+          for (const k of [1, 0.5]) {
+            const w = Math.round(c.width * k),
+              h = Math.round(c.height * k);
+            let x = c.getContext("2d");
+            if (k !== 1) {
+              const t = document.createElement("canvas");
+              t.width = w;
+              t.height = h;
+              x = t.getContext("2d", { willReadFrequently: true });
+              x.drawImage(c, 0, 0, w, h);
+            }
+            const r = window.jsQR(x.getImageData(0, 0, w, h).data, w, h);
+            if (r && r.data) return r.data;
+          }
+        } catch {}
+        return "";
+      }
+      // 読み取り結果の画面。ctx = { label: 主ボタンの名前, go(行の配列): 主ボタンの動作 }
+      function scanSheet(f, ctx) {
+        const d = document.createElement("div");
+        d.className = "sheet scan";
+        d.innerHTML = `<div class="card"><h3>写真から文字を読み取る</h3><div class="soft" id="ss">準備中…（初回は部品の読み込みで少し時間がかかります）</div><div id="sb"></div><button class="close" id="sx">閉じる</button></div>`;
+        document.body.appendChild(d);
+        let alive = true,
+          busy = true;
+        const ss = d.querySelector("#ss"),
+          sb = d.querySelector("#sb"),
+          say = (t) => (ss.textContent = t);
+        const close = () => {
+          if (!alive) return;
+          alive = false;
+          if (busy) ocrKill();
+          ocrLog = null;
+          d.remove();
+        };
+        d.__x = close;
+        d.querySelector("#sx").onclick = close;
+        const show = (raw, qr) => {
+          const all = raw
+              .replace(/[ \t]+$/gm, "")
+              .replace(/\n{3,}/g, "\n\n")
+              .trim(),
+            exact = qr && /^https?:\/\/\S+$/.test(raw.trim()), // QRのURLは一字も変えない
+            urls = exact ? [raw.trim()] : ocrUrls(raw),
+            V = { u: urls.join("\n"), a: all };
+          if (!all) {
+            say(
+              "文字が見つかりませんでした。明るい場所で、文字が大きく写るように撮り直してみてください",
+            );
+            return;
+          }
+          say(
+            qr
+              ? urls.length
+                ? "QRコードを読み取りました。間違いがないか確かめてから使ってください"
+                : "QRコードを読み取りました（URLではないので全文を表示しています）"
+              : urls.length
+                ? `URLが${urls.length}件見つかりました。間違いがないか確かめてから使ってください`
+                : "URLは見つかりませんでした。全文を表示しています",
+          );
+          sb.innerHTML = `<div class="seg"><button data-m="u">URLだけ</button><button data-m="a">全文</button></div><textarea id="ot" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><div class="ou" id="ou"></div><button class="pri" id="go">${esc(ctx.label)}</button><div class="acts"><button id="tk">とっておく</button><button id="cp">コピー</button>${navigator.share ? '<button id="sr">共有</button>' : ""}</div><div class="soft" style="margin-top:10px;font-size:12px">写真はこの端末の中だけで読み取ります（保存・送信はしません）</div>`;
+          const ot = sb.querySelector("#ot"),
+            ou = sb.querySelector("#ou");
+          let m = "";
+          const list = () =>
+              m === "u"
+                ? ot.value
+                    .split("\n")
+                    .map((x) => x.trim())
+                    .filter(Boolean)
+                : ot.value.trim()
+                  ? [ot.value.trim()]
+                  : [],
+            links = () => {
+              const U = ocrUrls(ot.value);
+              ou.innerHTML = U.length
+                ? '<div class="soft">タップで開いて確かめられます</div>' +
+                  U.map(
+                    (u) =>
+                      `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`,
+                  ).join("")
+                : "";
+            },
+            setM = (k) => {
+              if (m) V[m] = ot.value; // 切り替える前に、直した内容を覚えておく
+              m = k;
+              ot.value = V[m];
+              sb.querySelectorAll(".seg button").forEach((b) =>
+                b.classList.toggle("on", b.dataset.m === m),
+              );
+              links();
+            };
+          setM(urls.length ? "u" : "a");
+          sb.querySelector(".seg").onclick = (e) => {
+            const k = e.target.dataset && e.target.dataset.m;
+            if (k && k !== m) setM(k);
+          };
+          ot.oninput = links;
+          ou.onclick = (e) => {
+            if (e.target.closest("a")) hold = Date.now() + 12e4; // 確認でブラウザへ移っても、ノートから戻されないように
+          };
+          sb.querySelector("#go").onclick = async () => {
+            const L = list();
+            if (!L.length) return say("使う内容がありません");
+            try {
+              await ctx.go(L);
+              close();
+            } catch {
+              say("うまくいきませんでした");
+            }
+          };
+          sb.querySelector("#tk").onclick = () => {
+            let n = 0,
+              dup = 0;
+            for (const v of list()) {
+              const r = wlAdd(v);
+              if (r === true) n++;
+              else if (r === "dup") dup++;
+            }
+            say(
+              n
+                ? `リストに${n}件入れました`
+                : dup
+                  ? "すでに入っています"
+                  : "使う内容がありません",
+            );
+          };
+          sb.querySelector("#cp").onclick = async () => {
+            const v = ot.value.trim();
+            if (!v) return;
+            try {
+              await navigator.clipboard.writeText(v);
+              say("コピーしました");
+            } catch {
+              try {
+                ot.focus();
+                ot.select();
+                say(
+                  document.execCommand("copy")
+                    ? "コピーしました"
+                    : "文字を長押ししてコピーしてください",
+                );
+              } catch {
+                say("文字を長押ししてコピーしてください");
+              }
+            }
+          };
+          const sr = sb.querySelector("#sr");
+          if (sr)
+            sr.onclick = async () => {
+              const v = ot.value.trim();
+              if (!v) return;
+              hold = Date.now() + 12e4;
+              try {
+                await navigator.share({ text: v });
+              } catch {}
+              hold = 0;
+            };
+        };
+        (async () => {
+          let text = "";
+          try {
+            const c = await ocrPrep(f);
+            if (!alive) return;
+            const q = await qrRead(c); // QRコードがあれば、文字の読み取りより先に・すぐ結果を出す
+            if (!alive) return;
+            if (q) {
+              busy = false;
+              show(q, true);
+              return;
+            }
+            ocrLog = (m) => {
+              if (alive)
+                say(
+                  m.status === "recognizing text"
+                    ? `読み取り中… ${Math.round(m.progress * 100)}%`
+                    : "準備中…（初回は部品の読み込みで少し時間がかかります）",
+                );
+            };
+            const w = await ocrWorker();
+            if (!alive) return;
+            text = (await w.recognize(c)).data.text || "";
+          } catch {
+            busy = false;
+            if (alive)
+              say("読み取れませんでした。写真の形式や通信状態を確かめて、もう一度試してください");
+            return;
+          }
+          busy = false;
+          ocrLog = null;
+          clearTimeout(ocrT);
+          ocrT = setTimeout(ocrKill, 6e4); // しばらく使わなければ、メモリを空ける
+          if (alive) show(text);
+        })();
+      }
 
       // ── 表の顔: ふつうのメモ帳 ──
       function home() {
@@ -699,7 +1121,7 @@
       function edit(id) {
         const n = notes.find((x) => x.id === id);
         if (n.wl) return editWl(n);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="cm">撮影</button><button id="ph">写真</button><button id="dl">削除</button></span></div><textarea class="ed" id="ed" placeholder="メモ"></textarea><div class="pics" id="pics"></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><button id="sc">読取</button><button id="cm">撮影</button><button id="ph">写真</button><button id="dl">削除</button></span></div><textarea class="ed" id="ed" placeholder="メモ"></textarea><div class="pics" id="pics"></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden>`;
         const t = $("#ed");
         t.value = n.b;
         t.oninput = () => {
@@ -721,6 +1143,20 @@
         };
         $("#ph").onclick = () => $("#pic").click();
         $("#cm").onclick = () => $("#cam").click();
+        $("#sc").onclick = () => $("#scn").click();
+        $("#scn").onchange = (e) => {
+          const f = e.target.files[0];
+          e.target.value = "";
+          if (f)
+            scanSheet(f, {
+              label: "メモに追加",
+              go: async (L) => {
+                t.value +=
+                  (t.value && !t.value.endsWith("\n") ? "\n" : "") + L.join("\n");
+                t.oninput();
+              },
+            });
+        };
         $("#pic").onchange = $("#cam").onchange = async (e) => {
           const f = e.target.files[0];
           e.target.value = "";
@@ -1232,7 +1668,7 @@
       }
       function chat() {
         seen(S.room);
-        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lw"><div class="lines" id="ls"></div><button class="qb" id="qb" aria-label="メモに戻る">‹</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
+        app.innerHTML = `<div class="bar"><button id="bk">‹ メモ</button><span><span class="soft" id="st"></span> <button id="tk">とっておく</button><button id="sc">読取</button><button id="cm">撮影</button><button id="pc">写真</button></span></div><div class="lw"><div class="lines" id="ls"></div><button class="qb" id="qb" aria-label="メモに戻る">‹</button></div><div class="comp"><textarea id="in" rows="1" placeholder="書き足す"></textarea><select id="ttl"><option value="3600">1時間</option><option value="86400">1日</option><option value="604800" selected>7日</option><option value="2592000">30日</option><option value="7776000">90日</option><option value="315360000">残す</option><option value="b">読んだら消す</option></select><button id="sd">追加</button></div><input id="pic" type="file" accept="image/*" hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden><input id="scn" type="file" accept="image/*" hidden>`;
         $("#bk").onclick = home;
         $("#qb").onclick = () => {
           // 目立たず戻る: 画面をすっと薄くしてからメモへ、メモは薄い状態から戻す
@@ -1268,6 +1704,24 @@
           hold = Date.now() + 12e4;
           $("#pic").click();
         };
+        $("#sc").onclick = () => {
+          hold = Date.now() + 12e4;
+          $("#scn").click();
+        };
+        $("#scn").onchange = (e) => {
+          hold = 0;
+          const f = e.target.files[0],
+            s = S;
+          e.target.value = "";
+          if (f && s)
+            scanSheet(f, {
+              label: "送る",
+              go: async (L) => {
+                if (S !== s) throw 0;
+                await sendText(L, s); // URLは1件ずつ別のメッセージに(相手がそれぞれ開ける・とっておける)
+              },
+            });
+        };
         for (const k of ["#pic", "#cam"])
           $(k).onchange = (e) => {
             hold = 0;
@@ -1297,7 +1751,7 @@
         }
         ls.insertAdjacentHTML(
           "beforeend",
-          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : esc(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${m.p ? "" : '<button class="sv">とっておく</button>'}${me ? '<button class="dl">削除</button>' : ""}</div>`,
+          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : wlLink(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${m.p ? "" : '<button class="sv">とっておく</button>'}${me ? '<button class="dl">削除</button>' : ""}</div>`,
         );
         ls.scrollTop = ls.scrollHeight;
       }
@@ -1409,23 +1863,28 @@
         s.busy = 0;
         if (more && S === s) pull(); // 200件ずつなので、続きがあれば間を置かずに読む
       }
+      async function sendText(L, s = S) {
+        if (!s || !L.length) return;
+        const b = $("#ttl").value === "b",
+          ttl = b ? 2592000 : +$("#ttl").value;
+        for (const v of L)
+          await rpc("memo_send", {
+            p_room: s.room,
+            p_payload: await seal(s.key, { f: s.me, t: v }),
+            p_ttl_sec: ttl,
+            p_burn: b,
+          });
+        pull();
+        ping(s);
+      }
       async function send() {
         const el = $("#in"),
           v = el.value.trim();
         if (!v || !S) return;
-        const b = $("#ttl").value === "b",
-          ttl = b ? 2592000 : +$("#ttl").value;
         el.value = "";
         el.style.height = "auto";
         try {
-          await rpc("memo_send", {
-            p_room: S.room,
-            p_payload: await seal(S.key, { f: S.me, t: v }),
-            p_ttl_sec: ttl,
-            p_burn: b,
-          });
-          pull();
-          ping(S);
+          await sendText([v]);
         } catch {
           el.value = v;
           $("#st").textContent = "送れませんでした";
