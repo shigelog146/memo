@@ -985,12 +985,6 @@
             exact = qr && /^https?:\/\/\S+$/.test(raw.trim()), // QRのURLは一字も変えない
             urls = exact ? [raw.trim()] : ocrUrls(raw),
             V = { u: urls.join("\n"), a: all };
-          if (!all) {
-            say(
-              "文字が見つかりませんでした。明るい場所で、文字が大きく写るように撮り直してみてください",
-            );
-            return;
-          }
           say(
             qr
               ? urls.length
@@ -1107,12 +1101,17 @@
                 .replace(/[ \t]+$/gm, "")
                 .replace(/\n{3,}/g, "\n\n")
                 .trim();
-              if (!t) throw 0;
-              V.a = t;
-              if (m === "a") ot.value = t;
-              else setM("a");
+              if (!t)
+                say(
+                  "文字が見つかりませんでした。明るい場所で、文字が大きく写るように撮り直してみてください",
+                );
+              else {
+                V.a = t;
+                if (m === "a") ot.value = t;
+                else setM("a");
+                say("日本語も読み取りました。文字や数字の間違いがないか確かめてください");
+              }
               jp.remove();
-              say("日本語も読み取りました。文字の間違いがないか確かめてください");
             } catch {
               if (alive) say("日本語を読み取れませんでした。もう一度試してください");
               jp.disabled = false;
@@ -1133,6 +1132,8 @@
               } catch {}
               hold = 0;
             };
+          // URLが見つからない写真は、日本語の文章であることがほとんど。英語だけで読んだ結果は意味をなさないので、続けて日本語も読む
+          if (!urls.length && !qr) jp.onclick();
         };
         (async () => {
           let text = "";
