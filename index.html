@@ -328,12 +328,8 @@
         gap: 22px;
       }
       .ln .dl {
-        display: none;
         color: var(--soft);
         font-size: 13px;
-      }
-      .ln.sel .dl {
-        display: inline;
       }
       .vw img {
         max-width: 100%;
@@ -1854,7 +1850,7 @@
         }
         ls.insertAdjacentHTML(
           "beforeend",
-          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : wlLink(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${m.p ? "" : '<button class="sv">とっておく</button>'}${me ? '<button class="dl">削除</button>' : ""}</div>`,
+          `<div class="ln${me ? " me" : " t"}" data-id="${id}" data-p="${m.p ? 1 : ""}" data-b="${bo ? 1 : ""}"><p class="${m.p ? "ph" : ""}">${m.p ? "写真（タップで表示）" : wlLink(m.t)}</p><time>${dt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}</time>${m.p ? "" : '<button class="sv">とっておく</button>'}<button class="dl">削除</button></div>`,
         );
         ls.scrollTop = ls.scrollHeight;
       }
@@ -1875,9 +1871,19 @@
           return;
         }
         if (e.target.matches(".dl")) {
+          if (!confirm("このコメントを削除しますか？")) return;
           try {
             await rpc("memo_del", { p_room: s.room, p_ids: [id] });
             l.remove();
+            // 相手の画面からもすぐ消えるよう、削除の合図を1時間だけ送る(通知は鳴らさない)
+            try {
+              await rpc("memo_send", {
+                p_room: s.room,
+                p_payload: await seal(s.key, { f: s.me, x: [id] }),
+                p_ttl_sec: 3600,
+                p_burn: false,
+              });
+            } catch {}
           } catch {
             $("#st").textContent = "削除できませんでした";
           }
@@ -1954,6 +1960,16 @@
             s.seen.add(r.mid);
             const m = await unseal(s.key, r.mpayload);
             if (!m || S !== s) continue;
+            if (Array.isArray(m.x)) {
+              // 削除の合図: 該当コメントを画面から消す(表示はしない)
+              for (const x of m.x)
+                $("#ls")
+                  .querySelectorAll(".ln")
+                  .forEach((n) => {
+                    if (+n.dataset.id === +x) n.remove();
+                  });
+              continue;
+            }
             add(m, r.mcreated, r.mid, r.mburn && m.f !== s.me);
             if (r.mburn && m.f !== s.me && !m.p) burn.push(r.mid);
           }
