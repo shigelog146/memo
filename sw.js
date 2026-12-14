@@ -1,4 +1,4 @@
-const C = "memo-v20",
+const C = "memo-v21",
   SHELL = [
     "./",
     "./index.html",
@@ -18,7 +18,7 @@ self.addEventListener("activate", (e) => {
       .then((k) =>
         Promise.all(
           k
-            .filter((x) => x !== C && x !== "memo-n" && x !== "memo-g" && x !== "memo-o")
+            .filter((x) => x !== C && x !== "memo-n" && x !== "memo-g")
             .map((x) => caches.delete(x)),
         ),
       ),
@@ -31,23 +31,6 @@ self.addEventListener("fetch", (e) => {
     new URL(e.request.url).origin !== location.origin
   )
     return;
-  // 文字読み取りの部品(ocr/)は大きいので、一度保存したら通信せずそこから使う(アプリを更新しても消さない)
-  if (new URL(e.request.url).pathname.includes("/ocr/")) {
-    e.respondWith(
-      caches.match(e.request).then(
-        (r) =>
-          r ||
-          fetch(e.request).then((n) => {
-            if (n.ok) {
-              const c = n.clone();
-              caches.open("memo-o").then((x) => x.put(e.request, c));
-            }
-            return n;
-          }),
-      ),
-    );
-    return;
-  }
   e.respondWith(
     fetch(e.request)
       .then((r) => {
