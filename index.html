@@ -501,6 +501,26 @@
         color: var(--bg);
         font-weight: 600;
       }
+      .sw {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 8px 0 14px;
+      }
+      .sw button {
+        width: calc(34px * var(--s));
+        height: calc(34px * var(--s));
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        background: var(--line);
+        color: var(--soft);
+        font-size: calc(10px * var(--s));
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .sw button.on {
+        border-color: var(--ink);
+      }
       .fsp {
         margin: 4px 0 6px;
         padding: 10px 12px;
@@ -794,7 +814,37 @@
           edit(n.id);
         };
         $("#fs").onclick = fontSheet;
-        $("#ls").onclick = (e) => {
+        // アイコンを長押し → 名前と色の設定。タップ → メモを開く
+        const ls = $("#ls");
+        let lp = 0,
+          lt,
+          sx = 0,
+          sy = 0;
+        ls.onpointerdown = (e) => {
+          lp = 0;
+          const i = e.target.closest(".ico");
+          if (!i) return;
+          sx = e.clientX;
+          sy = e.clientY;
+          clearTimeout(lt);
+          lt = setTimeout(() => {
+            lp = 1;
+            const n = notes.find((x) => x.id === +i.dataset.i);
+            if (n) iconSheet(n);
+          }, 550);
+        };
+        ls.onpointermove = (e) => {
+          if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10)
+            clearTimeout(lt);
+        };
+        ls.onpointerup = ls.onpointerleave = ls.onpointercancel = () =>
+          clearTimeout(lt);
+        ls.oncontextmenu = (e) => e.preventDefault();
+        ls.onclick = (e) => {
+          if (lp) {
+            lp = 0;
+            return;
+          }
           const i = e.target.closest(".ico");
           if (i) edit(+i.dataset.i);
         };
@@ -810,23 +860,89 @@
           cn.onpointercancel =
             () => clearTimeout(p2);
       }
+      // アイコンの色の選択肢(暗めの落ち着いた色)。自動=従来の配色
+      const PAL = [
+        ["#3f5a49", "緑"],
+        ["#3d5568", "青"],
+        ["#55476a", "紫"],
+        ["#6a4343", "赤"],
+        ["#6e533a", "橙"],
+        ["#6b6338", "黄"],
+        ["#6a4559", "桃"],
+        ["#4a4a46", "灰"],
+      ];
+      const okC = (c) => /^#[0-9a-f]{6}$/i.test(c || "") && c;
+      // 1つ分のアイコン。nm=自分で付けた名前、c=自分で選んだ色
+      function icoHtml(n) {
+        const name = n.nm || title(n),
+          g = n.nm ? Array.from(n.nm)[0] : n.wl ? "☑" : Array.from(title(n))[0],
+          c = okC(n.c),
+          dt = new Date(n.u).toLocaleDateString("ja-JP", {
+            month: "numeric",
+            day: "numeric",
+          });
+        return `<div class="ico" data-i="${n.id}"><i style="--m:${(n.id % 5) * 6}%${c ? `;background:${c};color:#e8e5de` : ""}">${esc(g)}${n.ph && n.ph.length ? `<em>${n.ph.length}</em>` : ""}</i><b>${esc(name)}</b><small>${dt}</small></div>`;
+      }
       function fill(q) {
         const L = notes
-          .filter((n) => n.b.includes(q))
+          .filter((n) => n.b.includes(q) || (n.nm || "").includes(q))
           .sort((a, b) => b.u - a.u);
-        const gl = (n) => (n.wl ? "☑" : Array.from(title(n))[0]),
-          dt = (n) =>
-            new Date(n.u).toLocaleDateString("ja-JP", {
-              month: "numeric",
-              day: "numeric",
-            });
         $("#ls").innerHTML = L.length
-          ? `<div class="grid">${L.map(
-              (n) =>
-                `<div class="ico" data-i="${n.id}"><i style="--m:${(n.id % 5) * 6}%">${esc(gl(n))}${n.ph && n.ph.length ? `<em>${n.ph.length}</em>` : ""}</i><b>${esc(title(n))}</b><small>${dt(n)}</small></div>`,
-            ).join("")}</div>`
+          ? `<div class="grid">${L.map(icoHtml).join("")}</div>`
           : '<p class="empty">見つかりません</p>';
         unread();
+      }
+      // アイコンごとの名前と色の設定(メモの中身は変わらない)
+      function iconSheet(n) {
+        if (document.querySelector(".sheet")) return;
+        let c = okC(n.c) || "";
+        const d = document.createElement("div");
+        d.className = "sheet";
+        d.innerHTML = `<div class="card" style="max-height:88vh;overflow:auto"><h3>アイコンの設定</h3><div id="pv" style="display:flex;justify-content:center;padding:12px 0 8px"></div><div>名前</div><input id="inm" maxlength="30" autocomplete="off" placeholder="${esc(title(n))}"><div>色</div><div class="sw" id="sw"></div><button id="iok" class="pri">決定</button><div class="row" style="margin-top:6px"><button id="irs">元に戻す</button><button id="icx" style="color:var(--soft)">閉じる</button></div></div>`;
+        document.body.appendChild(d);
+        $("#inm").value = n.nm || "";
+        const draw = () => {
+          const nm = $("#inm").value.trim();
+          $("#pv").innerHTML =
+            `<div style="width:calc(84px * var(--s))">` +
+            icoHtml({ ...n, nm, c }) +
+            `</div>`;
+          $("#sw").innerHTML = [["", "自動"], ...PAL]
+            .map(
+              ([v, t]) =>
+                `<button data-c="${v}" aria-label="${t}" class="${v === c ? "on" : ""}"${v ? ` style="background:${v}"` : ""}>${v ? "" : t}</button>`,
+            )
+            .join("");
+        };
+        draw();
+        $("#inm").oninput = draw;
+        d.onclick = (e) => {
+          const t = e.target;
+          if (t === d || t.id === "icx") {
+            d.remove();
+            return;
+          }
+          if (t.dataset && t.dataset.c !== undefined && t.closest("#sw")) {
+            c = t.dataset.c;
+            draw();
+            return;
+          }
+          if (t.id === "iok" || t.id === "irs") {
+            if (t.id === "irs") {
+              delete n.nm;
+              delete n.c;
+            } else {
+              const nm = $("#inm").value.trim();
+              if (nm) n.nm = nm;
+              else delete n.nm;
+              if (c) n.c = c;
+              else delete n.c;
+            }
+            persist();
+            d.remove();
+            fill(($("#q") && $("#q").value) || "");
+          }
+        };
       }
       // 文字の大きさを選ぶ(選ぶとすぐ全画面に反映・端末に保存)
       function fontSheet() {
