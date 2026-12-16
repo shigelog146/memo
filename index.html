@@ -21,6 +21,7 @@
         --faint: #c4bfb3;
         --line: #e6e2d8;
         --acc: #6f7f73;
+        --s: 1;
         color-scheme: light dark;
       }
       @media (prefers-color-scheme: dark) {
@@ -44,7 +45,7 @@
         background: var(--bg);
         color: var(--ink);
         font:
-          16px/1.6 -apple-system,
+          calc(16px * var(--s))/1.6 -apple-system,
           "Hiragino Sans",
           "Noto Sans JP",
           system-ui,
@@ -62,7 +63,7 @@
       }
       h1 {
         margin: 4px 0 10px;
-        font-size: 30px;
+        font-size: calc(30px * var(--s));
         font-weight: 700;
         user-select: none;
         -webkit-user-select: none;
@@ -101,7 +102,7 @@
       .item span,
       .soft {
         color: var(--soft);
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
       }
       .empty {
         color: var(--soft);
@@ -146,7 +147,7 @@
         border-left: 2px solid var(--faint);
       }
       .ln time {
-        font-size: 11px;
+        font-size: calc(11px * var(--s));
         color: var(--faint);
       }
       .ph {
@@ -161,11 +162,11 @@
       }
       .card h3 {
         margin: 0 0 4px;
-        font-size: 17px;
+        font-size: calc(17px * var(--s));
       }
       .card h4 {
         margin: 16px 0 6px;
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
         font-weight: 600;
         color: var(--soft);
       }
@@ -176,7 +177,7 @@
         background: var(--bg);
         min-height: 1.6em;
         padding: 4px 0;
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
         color: var(--acc);
       }
       .gbox {
@@ -197,7 +198,7 @@
         gap: 8px;
         padding: 6px 0;
         border-top: 1px solid var(--line);
-        font-size: 14px;
+        font-size: calc(14px * var(--s));
       }
       .gset b {
         font-weight: 600;
@@ -211,14 +212,14 @@
         border: 1px solid var(--line);
         border-radius: 8px;
         padding: 5px 12px;
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
       }
       .gact {
         display: flex;
         justify-content: space-between;
         border-top: 1px solid var(--line);
         padding-top: 4px;
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
       }
       .gact .danger {
         color: #b5544a;
@@ -253,7 +254,7 @@
         width: 44px;
         height: 44px;
         padding: 0;
-        font-size: 22px;
+        font-size: calc(22px * var(--s));
         color: var(--soft);
         opacity: 0.22;
       }
@@ -261,7 +262,7 @@
         opacity: 0.6;
       }
       .sv {
-        font-size: 12px;
+        font-size: calc(12px * var(--s));
         color: var(--soft);
       }
       .wl {
@@ -271,7 +272,7 @@
       }
       .wl h2 {
         margin: 6px 0 10px;
-        font-size: 22px;
+        font-size: calc(22px * var(--s));
       }
       .wi {
         display: flex;
@@ -290,12 +291,12 @@
         color: var(--acc);
       }
       .wi .ck {
-        font-size: 20px;
+        font-size: calc(20px * var(--s));
         line-height: 1.3;
         padding: 0 2px;
       }
       .wi .x {
-        font-size: 12px;
+        font-size: calc(12px * var(--s));
         color: var(--soft);
       }
       .wi.dn p {
@@ -329,7 +330,7 @@
       }
       .ln .dl {
         color: var(--soft);
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
       }
       .vw img {
         max-width: 100%;
@@ -337,7 +338,7 @@
       }
       .day {
         text-align: center;
-        font-size: 12px;
+        font-size: calc(12px * var(--s));
         color: var(--faint);
         margin: 14px 0 6px;
       }
@@ -361,7 +362,7 @@
         border: 0;
         background: none;
         color: var(--soft);
-        font-size: 13px;
+        font-size: calc(13px * var(--s));
         padding: 6px 0;
       }
       .sheet {
@@ -397,7 +398,117 @@
       .ln p a {
         color: var(--acc);
       }
-    </style>
+    
+      /* ── メモ一覧: アプリアイコン風のグリッド ── */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(
+          auto-fill,
+          minmax(calc(76px * var(--s)), 1fr)
+        );
+        gap: 20px 14px;
+        padding: 10px 0 16px;
+      }
+      .ico {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: pointer;
+      }
+      .ico i {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        max-width: calc(84px * var(--s));
+        aspect-ratio: 1;
+        border-radius: 22%;
+        font-style: normal;
+        font-weight: 700;
+        font-size: calc(30px * var(--s));
+        color: var(--ink);
+        background: var(--line);
+        background: color-mix(in srgb, var(--acc) var(--m, 0%), var(--line));
+        box-shadow: inset 0 0 0 1px var(--line);
+        transition: transform 0.1s;
+      }
+      .ico:active i {
+        transform: scale(0.93);
+      }
+      .ico em {
+        position: absolute;
+        right: -4px;
+        top: -4px;
+        min-width: 1.5em;
+        padding: 0 4px;
+        border-radius: 99px;
+        background: var(--acc);
+        color: var(--bg);
+        font-style: normal;
+        font-weight: 600;
+        font-size: calc(11px * var(--s));
+        line-height: 1.5em;
+        text-align: center;
+      }
+      .ico b {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        max-width: 100%;
+        font-weight: 500;
+        font-size: calc(12px * var(--s));
+        line-height: 1.3;
+        text-align: center;
+        word-break: break-all;
+      }
+      .ico small {
+        color: var(--soft);
+        font-size: calc(10.5px * var(--s));
+        line-height: 1;
+        margin-top: -2px;
+      }
+      .grid + .empty,
+      .list > .empty {
+        grid-column: 1 / -1;
+      }
+      /* ── 文字の大きさ設定 ── */
+      .bt {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .fsb {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .fsb button {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 4px;
+        color: var(--ink);
+      }
+      .fsb button.on {
+        background: var(--acc);
+        border-color: var(--acc);
+        color: var(--bg);
+        font-weight: 600;
+      }
+      .fsp {
+        margin: 4px 0 6px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--line);
+        word-break: break-all;
+      }
+        </style>
   </head>
   <body>
     <div id="app"></div>
@@ -598,6 +709,20 @@
         });
       }
       const persist = () => (LS["memo.n"] = JSON.stringify(notes));
+      // 文字の大きさ(全画面共通)。100=標準。CSSの --s に反映
+      const FS = [
+        [100, "標準"],
+        [125, "大"],
+        [150, "特大"],
+        [180, "最大"],
+      ];
+      const fsGet = () => {
+        const v = +LS["memo.fs"];
+        return v >= 100 && v <= 200 ? v : 100;
+      };
+      const fsApply = (p) =>
+        document.documentElement.style.setProperty("--s", String(p / 100));
+      fsApply(fsGet());
       const title = (n) => n.b.split("\n")[0] || "新規メモ";
       // ── とっとくリスト: 自分のメモの中の1冊(n.wl)。1行=1項目、「□ 」未了 / 「☑ 」済み ──
       // 旧名「やりたいことリスト」で作られていたリストの名前を改める
@@ -648,7 +773,7 @@
       // ── 表の顔: ふつうのメモ帳 ──
       function home() {
         lock();
-        app.innerHTML = `<header><h1 id="h">メモ</h1><input class="search" id="q" type="search" placeholder="検索" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></header><div class="list" id="ls"></div><div class="bar"><span class="soft" id="cnt" style="padding:12px 14px 12px 0;user-select:none;-webkit-user-select:none"></span><button id="add">＋ 新規</button></div>`;
+        app.innerHTML = `<header><h1 id="h">メモ</h1><input class="search" id="q" type="search" placeholder="検索" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></header><div class="list" id="ls"></div><div class="bar"><span class="soft" id="cnt" style="padding:12px 14px 12px 0;user-select:none;-webkit-user-select:none"></span><span class="bt"><button id="fs" aria-label="文字の大きさ">Aa</button><button id="add">＋ 新規</button></span></div>`;
         fill("");
         const q = $("#q");
         let tm;
@@ -668,8 +793,9 @@
           notes.push(n);
           edit(n.id);
         };
+        $("#fs").onclick = fontSheet;
         $("#ls").onclick = (e) => {
-          const i = e.target.closest(".item");
+          const i = e.target.closest(".ico");
           if (i) edit(+i.dataset.i);
         };
         let p;
@@ -688,12 +814,44 @@
         const L = notes
           .filter((n) => n.b.includes(q))
           .sort((a, b) => b.u - a.u);
-        $("#ls").innerHTML =
-          L.map(
-            (n) =>
-              `<div class="item" data-i="${n.id}"><b>${esc(title(n))}</b><span>${new Date(n.u).toLocaleDateString("ja-JP")}　${esc(n.b.split("\n")[1] || (n.ph && n.ph.length ? "写真 " + n.ph.length + "枚" : "追加のテキストなし"))}</span></div>`,
-          ).join("") || '<p class="empty">見つかりません</p>';
+        const gl = (n) => (n.wl ? "☑" : Array.from(title(n))[0]),
+          dt = (n) =>
+            new Date(n.u).toLocaleDateString("ja-JP", {
+              month: "numeric",
+              day: "numeric",
+            });
+        $("#ls").innerHTML = L.length
+          ? `<div class="grid">${L.map(
+              (n) =>
+                `<div class="ico" data-i="${n.id}"><i style="--m:${(n.id % 5) * 6}%">${esc(gl(n))}${n.ph && n.ph.length ? `<em>${n.ph.length}</em>` : ""}</i><b>${esc(title(n))}</b><small>${dt(n)}</small></div>`,
+            ).join("")}</div>`
+          : '<p class="empty">見つかりません</p>';
         unread();
+      }
+      // 文字の大きさを選ぶ(選ぶとすぐ全画面に反映・端末に保存)
+      function fontSheet() {
+        if (document.querySelector(".sheet")) return;
+        const d = document.createElement("div");
+        d.className = "sheet";
+        d.innerHTML = `<div class="card" style="max-height:88vh;overflow:auto"><h3>文字の大きさ</h3><div class="fsb" id="fb"></div><p class="fsp">あいうえお　日本語の文字　ABC 123</p><button id="fx" class="close">閉じる</button></div>`;
+        document.body.appendChild(d);
+        const draw = () =>
+          ($("#fb").innerHTML = FS.map(
+            ([v, t]) =>
+              `<button data-v="${v}" class="${v === fsGet() ? "on" : ""}">${t}</button>`,
+          ).join(""));
+        draw();
+        d.onclick = (e) => {
+          if (e.target === d || e.target.id === "fx") {
+            d.remove();
+            return;
+          }
+          const v = e.target.dataset && +e.target.dataset.v;
+          if (!v) return;
+          LS["memo.fs"] = String(v);
+          fsApply(v);
+          draw();
+        };
       }
       function edit(id) {
         const n = notes.find((x) => x.id === id);
