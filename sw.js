@@ -1,4 +1,4 @@
-const C = "memo-v22",
+const C = "memo-v23",
   SHELL = [
     "./",
     "./index.html",

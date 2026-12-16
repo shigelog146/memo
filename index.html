@@ -773,7 +773,7 @@
       // ── 表の顔: ふつうのメモ帳 ──
       function home() {
         lock();
-        app.innerHTML = `<header><h1 id="h">メモ</h1><input class="search" id="q" type="search" placeholder="検索" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></header><div class="list" id="ls"></div><div class="bar"><span class="soft" id="cnt" style="padding:12px 14px 12px 0;user-select:none;-webkit-user-select:none"></span><span class="bt"><button id="fs" aria-label="文字の大きさ">Aa</button><button id="add">＋ 新規</button></span></div>`;
+        app.innerHTML = `<header><h1 id="h">MEMO</h1><input class="search" id="q" type="search" placeholder="検索" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"></header><div class="list" id="ls"></div><div class="bar"><span class="soft" id="cnt" style="padding:12px 14px 12px 0;user-select:none;-webkit-user-select:none"></span><span class="bt"><button id="fs" aria-label="文字の大きさ">Aa</button><button id="add">＋ 新規</button></span></div>`;
         fill("");
         const q = $("#q");
         let tm;
